@@ -18,6 +18,9 @@ export async function GET() {
     if (!user) {
       return NextResponse.json({ message: 'User not found' }, { status: 404 });
     }
+    if (user.role === 'STUDENT') {
+      return NextResponse.json({ message: 'Unauthorized' }, { status: 403 });
+    }
 
     const students = await prisma.user.findMany({
       where: {
@@ -58,6 +61,9 @@ export async function POST(req: NextRequest) {
     if (!teacher) {
       return NextResponse.json({ message: 'User not found' }, { status: 404 });
     }
+    if (teacher.role === 'STUDENT') {
+      return NextResponse.json({ message: 'Unauthorized' }, { status: 403 });
+    }
 
     const { name, email, password } = await req.json();
     if (!name || !email || !password) {
@@ -66,8 +72,21 @@ export async function POST(req: NextRequest) {
         { status: 400 }
       );
     }
+    if (password.length < 8) {
+      return NextResponse.json(
+        { message: 'Password must be at least 8 characters' },
+        { status: 400 }
+      );
+    }
+    const normalizedEmail = String(email).trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
+      return NextResponse.json(
+        { message: 'Invalid email address' },
+        { status: 400 }
+      );
+    }
 
-    const existing = await prisma.user.findUnique({ where: { email } });
+    const existing = await prisma.user.findUnique({ where: { email: normalizedEmail } });
     if (existing) {
       return NextResponse.json(
         { message: 'A user with this email already exists' },
@@ -79,7 +98,7 @@ export async function POST(req: NextRequest) {
     const student = await prisma.user.create({
       data: {
         name,
-        email,
+        email: normalizedEmail,
         password: hashed,
         role: 'STUDENT',
         school: teacher.school || null,

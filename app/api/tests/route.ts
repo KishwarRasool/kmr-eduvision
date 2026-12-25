@@ -18,6 +18,9 @@ export async function GET() {
     if (!user) {
       return NextResponse.json({ message: 'User not found' }, { status: 404 });
     }
+    if (user.role === 'STUDENT') {
+      return NextResponse.json({ message: 'Unauthorized' }, { status: 403 });
+    }
 
     const tests = await prisma.test.findMany({
       where: { teacherId: user.id },
@@ -52,6 +55,9 @@ export async function POST(req: NextRequest) {
     if (!user) {
       return NextResponse.json({ message: 'User not found' }, { status: 404 });
     }
+    if (user.role === 'STUDENT') {
+      return NextResponse.json({ message: 'Unauthorized' }, { status: 403 });
+    }
 
     const body = await req.json();
     const {
@@ -68,6 +74,21 @@ export async function POST(req: NextRequest) {
     if (!title) {
       return NextResponse.json(
         { message: 'Title is required' },
+        { status: 400 }
+      );
+    }
+    if (
+      !Array.isArray(questions) ||
+      questions.length === 0 ||
+      questions.some((q: any) =>
+        typeof q.questionText !== 'string' ||
+        q.questionText.trim().length === 0 ||
+        !Number.isFinite(Number(q.marks)) ||
+        Number(q.marks) < 1
+      )
+    ) {
+      return NextResponse.json(
+        { message: 'At least one valid question is required' },
         { status: 400 }
       );
     }

@@ -20,20 +20,36 @@ export async function GET(
     if (!user) {
       return NextResponse.json({ message: 'User not found' }, { status: 404 });
     }
+    if (user.role !== 'STUDENT') {
+      return NextResponse.json({ message: 'Unauthorized' }, { status: 403 });
+    }
 
     const assignment = await prisma.testAssignment.findFirst({
       where: { id: params.id, studentId: user.id },
       include: {
         test: {
-          include: {
+          select: {
+            id: true,
+            title: true,
+            description: true,
+            instructions: true,
+            totalMarks: true,
+            passingMarks: true,
+            duration: true,
+            status: true,
             questions: {
-              include: {
+              select: {
+                id: true,
+                questionText: true,
+                type: true,
+                difficulty: true,
+                marks: true,
+                questionOrder: true,
                 options: {
                   select: {
                     id: true,
                     optionText: true,
                     optionLetter: true,
-                    // isCorrect intentionally hidden from student
                   },
                 },
               },
@@ -48,6 +64,19 @@ export async function GET(
 
     if (!assignment) {
       return NextResponse.json({ message: 'Assignment not found' }, { status: 404 });
+    }
+
+    if (assignment.test.status !== 'PUBLISHED') {
+      return NextResponse.json({ message: 'Test is not available' }, { status: 403 });
+    }
+
+    if (
+      assignment.dueDate &&
+      assignment.dueDate < new Date() &&
+      assignment.status !== 'SUBMITTED' &&
+      assignment.status !== 'GRADED'
+    ) {
+      return NextResponse.json({ message: 'Test assignment is overdue' }, { status: 403 });
     }
 
     // Mark as in progress if still ASSIGNED

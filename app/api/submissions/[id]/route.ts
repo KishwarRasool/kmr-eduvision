@@ -21,6 +21,9 @@ export async function GET(
     if (!user) {
       return NextResponse.json({ message: 'User not found' }, { status: 404 });
     }
+    if (user.role === 'STUDENT') {
+      return NextResponse.json({ message: 'Unauthorized' }, { status: 403 });
+    }
 
     const assignment = await prisma.testAssignment.findFirst({
       where: {
@@ -70,6 +73,9 @@ export async function PUT(
     if (!user) {
       return NextResponse.json({ message: 'User not found' }, { status: 404 });
     }
+    if (user.role === 'STUDENT') {
+      return NextResponse.json({ message: 'Unauthorized' }, { status: 403 });
+    }
 
     const assignment = await prisma.testAssignment.findFirst({
       where: {
@@ -106,7 +112,10 @@ export async function PUT(
 
       if (marks && marks[question.id] !== undefined) {
         // Manual marks from teacher
-        qMarks = Number(marks[question.id]) || 0;
+        qMarks = Math.max(
+          0,
+          Math.min(question.marks, Number(marks[question.id]) || 0)
+        );
       } else if (response) {
         // Auto-grade MCQ / True-False
         if (question.type === 'MCQ') {

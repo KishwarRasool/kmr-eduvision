@@ -18,6 +18,9 @@ export async function POST(req: NextRequest) {
     if (!user) {
       return NextResponse.json({ message: 'User not found' }, { status: 404 });
     }
+    if (user.role !== 'STUDENT') {
+      return NextResponse.json({ message: 'Unauthorized' }, { status: 403 });
+    }
 
     const { assignmentId, answers } = await req.json();
     // answers: { [questionId]: { selectedOption?: string, answerText?: string } }
@@ -42,6 +45,14 @@ export async function POST(req: NextRequest) {
 
     if (!assignment) {
       return NextResponse.json({ message: 'Assignment not found' }, { status: 404 });
+    }
+
+    if (assignment.test.status !== 'PUBLISHED') {
+      return NextResponse.json({ message: 'Test is not available' }, { status: 403 });
+    }
+
+    if (assignment.dueDate && assignment.dueDate < new Date()) {
+      return NextResponse.json({ message: 'Test assignment is overdue' }, { status: 403 });
     }
 
     if (assignment.status === 'GRADED' || assignment.status === 'SUBMITTED') {

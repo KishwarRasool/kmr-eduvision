@@ -4,7 +4,7 @@ import { authOptions } from '@/lib/auth-options';
 import { prisma } from '@/lib/db';
 import { writeFile, mkdir } from 'fs/promises';
 import path from 'path';
-import { extractPDFText } from '@/lib/ebook-parser';
+import { extractEPUBText, extractPDFText } from '@/lib/ebook-parser';
 
 // GET - List teacher's ebooks
 export async function GET() {
@@ -20,6 +20,9 @@ export async function GET() {
 
     if (!user) {
       return NextResponse.json({ message: 'User not found' }, { status: 404 });
+    }
+    if (user.role === 'STUDENT') {
+      return NextResponse.json({ message: 'Unauthorized' }, { status: 403 });
     }
 
     const ebooks = await prisma.ebook.findMany({
@@ -68,6 +71,9 @@ export async function POST(req: NextRequest) {
     if (!user) {
       return NextResponse.json({ message: 'User not found' }, { status: 404 });
     }
+    if (user.role === 'STUDENT') {
+      return NextResponse.json({ message: 'Unauthorized' }, { status: 403 });
+    }
 
     const formData = await req.formData();
     const title = formData.get('title') as string;
@@ -82,7 +88,21 @@ export async function POST(req: NextRequest) {
     }
 
     const fileName = file.name;
-    const fileType = fileName.toLowerCase().endsWith('.pdf') ? 'PDF' : 'EPUB';
+    const extension = fileName.toLowerCase().split('.').pop();
+    if (extension !== 'pdf' && extension !== 'epub') {
+      return NextResponse.json(
+        { message: 'Only PDF and EPUB files are supported' },
+        { status: 400 }
+      );
+    }
+    if (file.size > 52428800) {
+      return NextResponse.json(
+        { message: 'File exceeds the 50 MB upload limit' },
+        { status: 400 }
+      );
+    }
+
+    const fileType = extension === 'pdf' ? 'PDF' : 'EPUB';
     const bytes = await file.arrayBuffer();
     const buffer = Buffer.from(bytes);
 
@@ -104,6 +124,14 @@ export async function POST(req: NextRequest) {
         pages = extracted.pages || 0;
       } catch (err) {
         console.warn('Text extraction failed, continuing without it:', err);
+      }
+    } else {
+      try {
+        const extracted = await extractEPUBText(filePath);
+        textContent = extracted.text?.substring(0, 50000) || '';
+        pages = extracted.pages || 0;
+      } catch (err) {
+        console.warn('EPUB text extraction failed, continuing without it:', err);
       }
     }
 

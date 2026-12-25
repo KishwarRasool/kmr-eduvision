@@ -131,7 +131,7 @@ async function main() {
       testId: test.id,
       studentId: student2.id,
       dueDate: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
-      status: 'SUBMITTED',
+      status: 'GRADED',
       submittedAt: new Date(),
     },
   });
