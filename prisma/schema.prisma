@@ -25,14 +25,12 @@ model User {
   updatedAt DateTime @updatedAt
 
   // Relations
-  ebooks           Ebook[]
-  tests            Test[]
-  questions        Question[]
-  assignments      TestAssignment[]
-  responses        StudentResponse[]
-  grades           Grade[]
-  testCreatedBy    Test[]           @relation("createdBy")
-  gradeGivenBy     Grade[]          @relation("gradedBy")
+  ebooks       Ebook[]
+  tests        Test[]           @relation("createdBy")
+  questions    Question[]
+  assignments  TestAssignment[] @relation("studentAssignments")
+  grades       Grade[]          @relation("studentGrades")
+  gradeGivenBy Grade[]          @relation("gradedBy")
 
   @@index([email])
   @@index([role])
@@ -180,7 +178,7 @@ model TestAssignment {
   testId            String
   test              Test           @relation(fields: [testId], references: [id], onDelete: Cascade)
   studentId         String
-  student           User           @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  student           User           @relation("studentAssignments", fields: [studentId], references: [id], onDelete: Cascade)
   assignedAt        DateTime       @default(now())
   dueDate           DateTime?
   status            AssignmentStatus @default(ASSIGNED)
@@ -233,9 +231,9 @@ model Grade {
   testId            String
   test              Test           @relation(fields: [testId], references: [id], onDelete: Cascade)
   studentId         String
-  student           User           @relation(fields: [studentId], references: [id], onDelete: Cascade)
-  graderId          String
-  grader            User           @relation("gradedBy", fields: [graderId], references: [id], onDelete: SetNull)
+  student           User           @relation("studentGrades", fields: [studentId], references: [id], onDelete: Cascade)
+  graderId          String?
+  grader            User?          @relation("gradedBy", fields: [graderId], references: [id], onDelete: SetNull)
   totalMarks        Int
   obtainedMarks     Int
   percentage        Float

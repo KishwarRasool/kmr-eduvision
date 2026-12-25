@@ -17,6 +17,9 @@ export async function GET() {
     if (!user) {
       return NextResponse.json({ message: 'User not found' }, { status: 404 });
     }
+    if (user.role === 'STUDENT') {
+      return NextResponse.json({ message: 'Unauthorized' }, { status: 403 });
+    }
 
     const assignments = await prisma.testAssignment.findMany({
       where: { test: { teacherId: user.id } },
@@ -47,6 +50,9 @@ export async function POST(req: NextRequest) {
     });
     if (!user) {
       return NextResponse.json({ message: 'User not found' }, { status: 404 });
+    }
+    if (user.role === 'STUDENT') {
+      return NextResponse.json({ message: 'Unauthorized' }, { status: 403 });
     }
 
     const { testId, studentIds, dueDate } = await req.json();

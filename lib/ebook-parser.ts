@@ -2,7 +2,8 @@
  * Ebook parsing utilities for extracting text from PDF and EPUB files
  */
 
-import * as pdfParse from 'pdf-parse';
+import pdfParse from 'pdf-parse';
+import AdmZip from 'adm-zip';
 
 interface ExtractedContent {
   text: string;
@@ -33,28 +34,45 @@ export const extractPDFText = async (filePath: string): Promise<ExtractedContent
 // Extract text from EPUB (basic implementation)
 export const extractEPUBText = async (filePath: string): Promise<ExtractedContent> => {
   try {
-    // Note: This is a simplified implementation
-    // For production, consider using a dedicated EPUB parser library
-    const epubLib = require('epub');
-    const epub = new epubLib(filePath);
+    const zip = new AdmZip(filePath);
+    const entries = zip
+      .getEntries()
+      .filter((entry) =>
+        !entry.isDirectory &&
+        /\.(xhtml|html|htm)$/i.test(entry.entryName)
+      )
+      .sort((a, b) => a.entryName.localeCompare(b.entryName));
 
-    let text = '';
-    let pages = 0;
-
-    return new Promise((resolve, reject) => {
-      epub.on('end', () => {
-        resolve({
-          text: text || 'EPUB content extracted',
-          pages: pages || 1,
-        });
-      });
-
-      epub.on('error', (error: any) => {
-        reject(new Error(`Failed to extract text from EPUB: ${error}`));
-      });
-
-      epub.parse();
+    const sections = entries.map((entry) => {
+      const html = entry.getData().toString('utf8');
+      return html
+        .replace(/<script[\s\S]*?<\/script>/gi, ' ')
+        .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+        .replace(/<br\s*\/?>|<\/(?:p|div|h[1-6]|li|section|article)>/gi, '\n')
+        .replace(/<[^>]+>/g, ' ')
+        .replace(/&nbsp;/gi, ' ')
+        .replace(/&amp;/gi, '&')
+        .replace(/&lt;/gi, '<')
+        .replace(/&gt;/gi, '>')
+        .replace(/&quot;/gi, '"')
+        .replace(/&#39;/gi, "'")
+        .replace(/\r/g, '')
+        .replace(/[ \t]+\n/g, '\n')
+        .replace(/\n{3,}/g, '\n\n')
+        .replace(/[ \t]{2,}/g, ' ')
+        .trim();
     });
+
+    const text = sections.filter(Boolean).join('\n\n').substring(0, 50000);
+    if (!text) {
+      throw new Error('No readable text found in EPUB');
+    }
+
+    return {
+      text,
+      pages: Math.max(1, Math.ceil(text.length / 3000)),
+      metadata: { format: 'EPUB', sections: sections.length },
+    };
   } catch (error) {
     console.error('Error extracting EPUB text:', error);
     throw new Error('Failed to extract text from EPUB');

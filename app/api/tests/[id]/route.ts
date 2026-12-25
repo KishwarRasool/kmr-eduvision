@@ -20,6 +20,9 @@ export async function GET(
     if (!user) {
       return NextResponse.json({ message: 'User not found' }, { status: 404 });
     }
+    if (user.role === 'STUDENT') {
+      return NextResponse.json({ message: 'Unauthorized' }, { status: 403 });
+    }
 
     const test = await prisma.test.findFirst({
       where: { id: params.id, teacherId: user.id },
@@ -61,6 +64,9 @@ export async function PUT(
     });
     if (!user) {
       return NextResponse.json({ message: 'User not found' }, { status: 404 });
+    }
+    if (user.role === 'STUDENT') {
+      return NextResponse.json({ message: 'Unauthorized' }, { status: 403 });
     }
 
     const existing = await prisma.test.findFirst({
@@ -115,6 +121,9 @@ export async function DELETE(
     });
     if (!user) {
       return NextResponse.json({ message: 'User not found' }, { status: 404 });
+    }
+    if (user.role === 'STUDENT') {
+      return NextResponse.json({ message: 'Unauthorized' }, { status: 403 });
     }
 
     const existing = await prisma.test.findFirst({

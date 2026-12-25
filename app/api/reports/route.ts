@@ -16,6 +16,9 @@ export async function GET() {
     if (!user) {
       return NextResponse.json({ message: 'User not found' }, { status: 404 });
     }
+    if (user.role === 'STUDENT') {
+      return NextResponse.json({ message: 'Unauthorized' }, { status: 403 });
+    }
 
     const [totalEbooks, totalTests, totalStudents, submissions, grades] =
       await Promise.all([
